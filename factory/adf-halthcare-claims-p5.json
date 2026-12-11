@@ -13,6 +13,10 @@
 			"gp_landing_container": {
 				"type": "string",
 				"value": "landing"
+			},
+			"gp_bronze_container": {
+				"type": "string",
+				"value": "bronze"
 			}
 		}
 	},
