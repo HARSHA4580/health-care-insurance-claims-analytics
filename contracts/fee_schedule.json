@@ -1,0 +1,70 @@
+{
+  "dataset": "fee_schedule",
+  "description": "Contracted rate per provider network and CPT",
+  "format": "csv",
+  "required_dataset": true,
+  "bronze_table": "fee_schedule",
+  "silver_table": "fee_schedule",
+  "csv_options": {
+    "delimiter": ",",
+    "encoding": "UTF-8"
+  },
+  "columns": [
+    {
+      "name": "provider_network",
+      "type": "string",
+      "required": true,
+      "clean": [
+        "trim",
+        "upper"
+      ],
+      "aliases": [
+        "network"
+      ]
+    },
+    {
+      "name": "cpt_code",
+      "type": "string",
+      "required": true,
+      "clean": [
+        "trim",
+        "upper"
+      ],
+      "pattern": "^[A-Z0-9]{5}$"
+    },
+    {
+      "name": "cpt_description",
+      "type": "string",
+      "clean": [
+        "trim",
+        "collapse_spaces"
+      ],
+      "on_fail": "warn"
+    },
+    {
+      "name": "contracted_amount_inr",
+      "type": "decimal(14,2)",
+      "required": true,
+      "clean": [
+        "trim",
+        "money"
+      ],
+      "min": 0,
+      "min_exclusive": true,
+      "aliases": [
+        "contracted_amount",
+        "rate"
+      ]
+    }
+  ],
+  "dedupe": {
+    "keys": [
+      "provider_network",
+      "cpt_code"
+    ],
+    "keep": "last",
+    "on_duplicate": "drop"
+  },
+  "references": [],
+  "row_rules": []
+}
