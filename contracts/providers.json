@@ -1,0 +1,122 @@
+{
+  "dataset": "providers",
+  "description": "Hospital / provider directory (JSON lines)",
+  "format": "json_lines",
+  "text_column": "raw_line",
+  "required_dataset": true,
+  "bronze_table": "providers",
+  "silver_table": "providers",
+  "columns": [
+    {
+      "name": "provider_npi",
+      "type": "string",
+      "required": true,
+      "path": "$.provider_npi",
+      "clean": [
+        "trim",
+        "strip_prefix:NPI",
+        "remove_spaces",
+        "digits_only"
+      ],
+      "pattern": "^\\d{10}$"
+    },
+    {
+      "name": "provider_name",
+      "type": "string",
+      "required": true,
+      "path": "$.provider_name",
+      "clean": [
+        "trim",
+        "collapse_spaces"
+      ]
+    },
+    {
+      "name": "provider_type",
+      "type": "string",
+      "path": "$.provider_type",
+      "clean": [
+        "trim",
+        "upper"
+      ],
+      "allowed": [
+        "HOSPITAL",
+        "DIAGNOSTIC_CENTRE",
+        "CLINIC"
+      ],
+      "on_fail": "warn"
+    },
+    {
+      "name": "network",
+      "type": "string",
+      "path": "$.network",
+      "clean": [
+        "trim",
+        "upper"
+      ],
+      "allowed": [
+        "GOLD",
+        "SILVER",
+        "BRONZE"
+      ],
+      "on_fail": "warn"
+    },
+    {
+      "name": "city",
+      "type": "string",
+      "path": "$.address.city",
+      "clean": [
+        "trim",
+        "title"
+      ],
+      "on_fail": "warn"
+    },
+    {
+      "name": "state",
+      "type": "string",
+      "path": "$.address.state",
+      "clean": [
+        "trim",
+        "title"
+      ],
+      "on_fail": "warn"
+    },
+    {
+      "name": "pincode",
+      "type": "string",
+      "path": "$.address.pincode",
+      "clean": [
+        "trim",
+        "digits_only"
+      ],
+      "pattern": "^\\d{6}$",
+      "on_fail": "warn"
+    },
+    {
+      "name": "empanelled_since",
+      "type": "date",
+      "path": "$.empanelled_since",
+      "formats": [
+        "yyyy-MM-dd",
+        "dd-MM-yyyy",
+        "dd/MM/yyyy",
+        "yyyy/MM/dd",
+        "dd-MMM-yyyy"
+      ],
+      "on_fail": "warn"
+    },
+    {
+      "name": "specialities",
+      "type": "array_string",
+      "path": "$.specialities"
+    }
+  ],
+  "dedupe": {
+    "keys": [
+      "provider_npi"
+    ],
+    "keep": "last",
+    "on_duplicate": "drop"
+  },
+  "references": [],
+  "row_rules": []
+}
