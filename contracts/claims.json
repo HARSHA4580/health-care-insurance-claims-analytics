@@ -1,0 +1,205 @@
+{
+  "dataset": "claims",
+  "description": "Monthly claim batches, one row per claim line",
+  "format": "csv",
+  "required_dataset": true,
+  "bronze_table": "claims",
+  "silver_table": "claims_clean",
+  "csv_options": {
+    "delimiter": ",",
+    "encoding": "UTF-8"
+  },
+  "columns": [
+    {
+      "name": "claim_id",
+      "type": "string",
+      "required": true,
+      "clean": [
+        "trim",
+        "upper"
+      ],
+      "pattern": "^CLM\\d{8}$"
+    },
+    {
+      "name": "line_no",
+      "type": "int",
+      "required": true,
+      "min": 1,
+      "aliases": [
+        "line",
+        "line_number"
+      ]
+    },
+    {
+      "name": "member_id",
+      "type": "string",
+      "required": true,
+      "clean": [
+        "trim",
+        "upper"
+      ],
+      "pattern": "^MBR\\d{7}$"
+    },
+    {
+      "name": "provider_npi",
+      "type": "string",
+      "required": true,
+      "aliases": [
+        "npi"
+      ],
+      "clean": [
+        "trim",
+        "strip_prefix:NPI",
+        "remove_spaces",
+        "digits_only"
+      ],
+      "pattern": "^\\d{10}$"
+    },
+    {
+      "name": "icd10_code",
+      "type": "string",
+      "required": true,
+      "clean": [
+        "trim",
+        "icd10"
+      ],
+      "pattern": "^[A-Z]\\d{2}(\\.[A-Z0-9]{1,4})?$",
+      "aliases": [
+        "icd10",
+        "diagnosis_code"
+      ]
+    },
+    {
+      "name": "cpt_code",
+      "type": "string",
+      "required": true,
+      "clean": [
+        "trim",
+        "upper"
+      ],
+      "pattern": "^[A-Z0-9]{5}$",
+      "aliases": [
+        "cpt",
+        "procedure_code"
+      ]
+    },
+    {
+      "name": "service_date",
+      "type": "date",
+      "required": true,
+      "formats": [
+        "yyyy-MM-dd",
+        "dd-MM-yyyy",
+        "dd/MM/yyyy",
+        "yyyy/MM/dd",
+        "dd-MMM-yyyy"
+      ]
+    },
+    {
+      "name": "submission_date",
+      "type": "date",
+      "required": true,
+      "formats": [
+        "yyyy-MM-dd",
+        "dd-MM-yyyy",
+        "dd/MM/yyyy",
+        "yyyy/MM/dd",
+        "dd-MMM-yyyy"
+      ]
+    },
+    {
+      "name": "settlement_date",
+      "type": "date",
+      "formats": [
+        "yyyy-MM-dd",
+        "dd-MM-yyyy",
+        "dd/MM/yyyy",
+        "yyyy/MM/dd",
+        "dd-MMM-yyyy"
+      ]
+    },
+    {
+      "name": "billed_amount",
+      "type": "decimal(14,2)",
+      "required": true,
+      "clean": [
+        "trim",
+        "money"
+      ],
+      "min": 0,
+      "min_exclusive": true,
+      "aliases": [
+        "billed",
+        "amount"
+      ]
+    },
+    {
+      "name": "claim_status",
+      "type": "string",
+      "required": true,
+      "clean": [
+        "trim",
+        "upper"
+      ],
+      "allowed": [
+        "APPROVED",
+        "DENIED",
+        "PARTIALLY_APPROVED",
+        "PENDING"
+      ],
+      "aliases": [
+        "status"
+      ]
+    }
+  ],
+  "dedupe": {
+    "keys": [
+      "claim_id",
+      "line_no"
+    ],
+    "keep": "first",
+    "on_duplicate": "quarantine"
+  },
+  "references": [
+    {
+      "column": "member_id",
+      "dataset": "members",
+      "ref_column": "member_id",
+      "code": "E301"
+    },
+    {
+      "column": "provider_npi",
+      "dataset": "providers",
+      "ref_column": "provider_npi",
+      "code": "E302"
+    }
+  ],
+  "row_rules": [
+    {
+      "code": "E401",
+      "name": "settlement_before_submission",
+      "expr": "settlement_date < submission_date",
+      "column": "settlement_date",
+      "value": "cast(settlement_date as string)"
+    },
+    {
+      "code": "E402",
+      "name": "submission_before_service",
+      "expr": "submission_date < service_date",
+      "column": "submission_date",
+      "value": "cast(submission_date as string)"
+    },
+    {
+      "code": "E403",
+      "name": "settled_without_settlement_date",
+      "expr": "settlement_date IS NULL AND claim_status <> 'PENDING'",
+      "column": "settlement_date",
+      "value": "claim_status"
+    }
+  ],
+  "depends_on": [
+    "plans",
+    "plan_coverage",
+    "fee_schedule"
+  ]
+}
