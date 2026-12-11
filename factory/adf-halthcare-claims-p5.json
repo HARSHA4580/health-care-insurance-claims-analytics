@@ -21,6 +21,10 @@
 			"gp_sql_server": {
 				"type": "string",
 				"value": "sqlsrv-healthcare-claims-p5.database.windows.net"
+			},
+			"gp_sql_db": {
+				"type": "string",
+				"value": "sqldb-healthcare-claims"
 			}
 		}
 	},
