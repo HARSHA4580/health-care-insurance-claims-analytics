@@ -33,6 +33,10 @@
 			"gp_secret_scope": {
 				"type": "string",
 				"value": "kv-claims-scope"
+			},
+			"gp_notebook_folder": {
+				"type": "string",
+				"value": "/Repos/main/healthcare-insurance-claims-analytics/notebooks"
 			}
 		}
 	},
