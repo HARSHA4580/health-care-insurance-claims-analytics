@@ -36,7 +36,7 @@
 			},
 			"gp_notebook_folder": {
 				"type": "string",
-				"value": "/Repos/main/healthcare-insurance-claims-analytics/notebooks"
+				"value": "/Workspace/Users/yashwanth.manikanta-yashwanth@capgemini.com/health-care-insurance-claims-analytics/notebooks"
 			}
 		}
 	},
