@@ -29,6 +29,10 @@
 			"gp_catalog": {
 				"type": "string",
 				"value": "claims_p5"
+			},
+			"gp_secret_scope": {
+				"type": "string",
+				"value": "kv-claims-scope"
 			}
 		}
 	},
