@@ -1,0 +1,12 @@
+{
+	"name": "adf-halthcare-claims-p5",
+	"properties": {
+		"globalParameters": {
+			"gp_storage_account": {
+				"type": "string",
+				"value": "stadlsclaimsp5"
+			}
+		}
+	},
+	"location": "centralindia"
+}
