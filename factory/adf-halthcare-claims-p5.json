@@ -5,6 +5,10 @@
 			"gp_storage_account": {
 				"type": "string",
 				"value": "stadlsclaimsp5"
+			},
+			"gp_source_container": {
+				"type": "string",
+				"value": "rawdata"
 			}
 		}
 	},
