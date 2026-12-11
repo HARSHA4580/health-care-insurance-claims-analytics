@@ -17,6 +17,10 @@
 			"gp_bronze_container": {
 				"type": "string",
 				"value": "bronze"
+			},
+			"gp_sql_server": {
+				"type": "string",
+				"value": "sqlsrv-healthcare-claims-p5.database.windows.net"
 			}
 		}
 	},
