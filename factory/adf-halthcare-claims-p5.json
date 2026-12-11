@@ -25,6 +25,10 @@
 			"gp_sql_db": {
 				"type": "string",
 				"value": "sqldb-healthcare-claims"
+			},
+			"gp_catalog": {
+				"type": "string",
+				"value": "claims_p5"
 			}
 		}
 	},
