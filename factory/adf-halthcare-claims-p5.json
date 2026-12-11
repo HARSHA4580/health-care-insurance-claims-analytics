@@ -9,6 +9,10 @@
 			"gp_source_container": {
 				"type": "string",
 				"value": "rawdata"
+			},
+			"gp_landing_container": {
+				"type": "string",
+				"value": "landing"
 			}
 		}
 	},
