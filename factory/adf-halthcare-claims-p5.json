@@ -1,0 +1,44 @@
+{
+	"name": "adf-halthcare-claims-p5",
+	"properties": {
+		"globalParameters": {
+			"gp_storage_account": {
+				"type": "string",
+				"value": "stadlsclaimsp5"
+			},
+			"gp_source_container": {
+				"type": "string",
+				"value": "rawdata"
+			},
+			"gp_landing_container": {
+				"type": "string",
+				"value": "landing"
+			},
+			"gp_bronze_container": {
+				"type": "string",
+				"value": "bronze"
+			},
+			"gp_sql_server": {
+				"type": "string",
+				"value": "sqlsrv-healthcare-claims-p5.database.windows.net"
+			},
+			"gp_sql_db": {
+				"type": "string",
+				"value": "sqldb-healthcare-claims"
+			},
+			"gp_catalog": {
+				"type": "string",
+				"value": "claims_p5"
+			},
+			"gp_secret_scope": {
+				"type": "string",
+				"value": "kv-claims-scope"
+			},
+			"gp_notebook_folder": {
+				"type": "string",
+				"value": "/Repos/main/healthcare-insurance-claims-analytics/notebooks"
+			}
+		}
+	},
+	"location": "centralindia"
+}
