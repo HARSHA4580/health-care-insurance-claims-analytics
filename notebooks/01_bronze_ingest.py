@@ -1,3 +1,10 @@
+%md
+# 01 · Bronze ingest (landing files → bronze Delta)
+Loops over the datasets ADF says are enabled. For each one it reads the **contract**
+(`contracts/<dataset>.json`), so adding a dataset = a new contract + a control-table row, no code change.
+Auto Loader keeps a checkpoint, so only **new files** are read on every run. Everything stays a **string**:
+bronze never rejects or changes data, it only adds lineage columns (`_source_file`, `_ingest_ts`, `_batch_id`, `_run_id`).
+
 # Databricks notebook source
 # MAGIC %md
 # MAGIC # 01 · Bronze ingest (landing files → bronze Delta)
@@ -17,6 +24,7 @@ for w in ["catalog", "storage_account", "landing_container", "bronze_container",
     dbutils.widgets.text(w, "")
 p = RT.require({w: dbutils.widgets.get(w) for w in ["catalog", "storage_account", "landing_container", "bronze_container", "run_id", "batch_id"]},
                ["catalog", "storage_account", "landing_container", "bronze_container", "run_id", "batch_id"])
+
 repo_root = os.path.abspath(os.path.join(os.getcwd(), ".."))
 contracts = P.load_contracts(os.path.join(repo_root, "contracts"))
 requested = RT.parse_dataset_list(dbutils.widgets.get("datasets"), list(contracts))
@@ -39,11 +47,12 @@ def ingest(ds: str, contract: dict) -> dict:
         raise PipelineError("E001", f"{ds}: no files under {src}")
     target = RT.table(p["catalog"], "bronze", contract["bronze_table"])
 
+    is_text = contract["format"] == "json_lines"
     r = (spark.readStream.format("cloudFiles")
          .option("cloudFiles.schemaLocation", ckpt + "/schema")
-         .option("cloudFiles.schemaEvolutionMode", "addNewColumns")
+         .option("cloudFiles.schemaEvolutionMode", "none" if is_text else "addNewColumns")
          .option("cloudFiles.inferColumnTypes", "false"))          # keep every column as string
-    if contract["format"] == "json_lines":
+    if is_text:
         r = r.option("cloudFiles.format", "text")                  # one raw JSON document per row: parsed in silver
     else:
         opts = contract.get("csv_options", {})
@@ -52,7 +61,7 @@ def ingest(ds: str, contract: dict) -> dict:
               .option("multiLine", str(opts.get("multiline", False)).lower())
               .option("rescuedDataColumn", "_rescued_data"))
     df = r.load(src)
-    if contract["format"] == "json_lines":
+    if is_text:
         df = df.withColumnRenamed("value", "raw_line")
     else:
         df = C.normalize_columns(df)
