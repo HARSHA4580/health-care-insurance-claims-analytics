@@ -1,0 +1,14 @@
+{
+  "sla_days": 15,
+  "report_month_basis": "service_date",
+  "unknown_coverage_action": "deny",
+  "apply_copay": true,
+  "max_reject_pct": {
+    "default": 10.0,
+    "claims": 10.0,
+    "members": 5.0,
+    "providers": 5.0
+  },
+  "as_of_date": null,
+  "_notes": "as_of_date null = latest submission_date in data. Every value can be overridden from ADF via the rules_override notebook parameter."
+}

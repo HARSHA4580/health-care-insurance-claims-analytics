@@ -1,0 +1,62 @@
+{
+  "dataset": "plans",
+  "description": "Insurance plans",
+  "format": "csv",
+  "required_dataset": true,
+  "bronze_table": "plans",
+  "silver_table": "plans",
+  "csv_options": {
+    "delimiter": ",",
+    "encoding": "UTF-8"
+  },
+  "columns": [
+    {
+      "name": "plan_id",
+      "type": "string",
+      "required": true,
+      "clean": [
+        "trim",
+        "upper"
+      ],
+      "pattern": "^PLN-[A-Z0-9]+$"
+    },
+    {
+      "name": "plan_name",
+      "type": "string",
+      "required": true,
+      "clean": [
+        "trim",
+        "collapse_spaces"
+      ]
+    },
+    {
+      "name": "annual_limit_inr",
+      "type": "decimal(14,2)",
+      "clean": [
+        "trim",
+        "money"
+      ],
+      "min": 0,
+      "on_fail": "warn"
+    },
+    {
+      "name": "copay_pct",
+      "type": "decimal(5,2)",
+      "required": true,
+      "clean": [
+        "trim"
+      ],
+      "min": 0,
+      "max": 100
+    }
+  ],
+  "dedupe": {
+    "keys": [
+      "plan_id"
+    ],
+    "keep": "last",
+    "on_duplicate": "drop"
+  },
+  "references": [],
+  "row_rules": []
+}

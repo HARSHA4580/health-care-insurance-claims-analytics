@@ -1,0 +1,58 @@
+{
+  "dataset": "plan_coverage",
+  "description": "Which CPT codes each plan covers",
+  "format": "csv",
+  "required_dataset": true,
+  "bronze_table": "plan_coverage",
+  "silver_table": "plan_coverage",
+  "csv_options": {
+    "delimiter": ",",
+    "encoding": "UTF-8"
+  },
+  "columns": [
+    {
+      "name": "plan_id",
+      "type": "string",
+      "required": true,
+      "clean": [
+        "trim",
+        "upper"
+      ]
+    },
+    {
+      "name": "cpt_code",
+      "type": "string",
+      "required": true,
+      "clean": [
+        "trim",
+        "upper"
+      ],
+      "pattern": "^[A-Z0-9]{5}$"
+    },
+    {
+      "name": "covered",
+      "type": "boolean",
+      "required": true,
+      "clean": [
+        "trim"
+      ]
+    }
+  ],
+  "dedupe": {
+    "keys": [
+      "plan_id",
+      "cpt_code"
+    ],
+    "keep": "last",
+    "on_duplicate": "drop"
+  },
+  "references": [
+    {
+      "column": "plan_id",
+      "dataset": "plans",
+      "ref_column": "plan_id",
+      "code": "E303"
+    }
+  ],
+  "row_rules": []
+}

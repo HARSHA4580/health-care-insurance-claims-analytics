@@ -1,0 +1,123 @@
+{
+	"name": "pl_ingest_landing",
+	"properties": {
+		"activities": [
+			{
+				"name": "lk_get_datasets",
+				"type": "Lookup",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"source": {
+						"type": "AzureSqlSource",
+						"sqlReaderQuery": "SELECT dataset_name, source_container, source_folder, target_container, target_folder, file_extension\nFROM etl.DatasetControl\nWHERE is_enabled = 1\nORDER BY load_order;",
+						"queryTimeout": "02:00:00",
+						"partitionOption": "None"
+					},
+					"dataset": {
+						"referenceName": "ds_sql_query",
+						"type": "DatasetReference"
+					},
+					"firstRowOnly": false
+				}
+			},
+			{
+				"name": "fe_copy_datasets",
+				"type": "ForEach",
+				"dependsOn": [
+					{
+						"activity": "lk_get_datasets",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"items": {
+						"value": "@activity('lk_get_datasets').output.value",
+						"type": "Expression"
+					},
+					"activities": [
+						{
+							"name": "cp_raw_to_landing",
+							"type": "Copy",
+							"dependsOn": [],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"source": {
+									"type": "BinarySource",
+									"storeSettings": {
+										"type": "AzureBlobStorageReadSettings",
+										"recursive": true,
+										"wildcardFolderPath": "@{item().source_folder}",
+										"wildcardFileName": "@{item().file_extension}",
+										"deleteFilesAfterCompletion": false
+									},
+									"formatSettings": {
+										"type": "BinaryReadSettings"
+									}
+								},
+								"sink": {
+									"type": "BinarySink",
+									"storeSettings": {
+										"type": "AzureBlobFSWriteSettings",
+										"copyBehavior": "FlattenHierarchy"
+									}
+								},
+								"enableStaging": false
+							},
+							"inputs": [
+								{
+									"referenceName": "ds_blob_binary_source",
+									"type": "DatasetReference",
+									"parameters": {
+										"p_container": {
+											"value": "@{item().source_container}",
+											"type": "Expression"
+										},
+										"p_folder": {
+											"value": "@{item().source_folder}",
+											"type": "Expression"
+										}
+									}
+								}
+							],
+							"outputs": [
+								{
+									"referenceName": "ds_adls_binary_sink",
+									"type": "DatasetReference",
+									"parameters": {
+										"p_container": {
+											"value": "@{item().target_container}",
+											"type": "Expression"
+										},
+										"p_folder": {
+											"value": "@{item().target_folder}",
+											"type": "Expression"
+										}
+									}
+								}
+							]
+						}
+					]
+				}
+			}
+		],
+		"annotations": []
+	}
+}

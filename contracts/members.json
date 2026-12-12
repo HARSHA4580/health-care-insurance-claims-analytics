@@ -1,0 +1,157 @@
+{
+  "dataset": "members",
+  "description": "Policy member enrolment",
+  "format": "csv",
+  "required_dataset": true,
+  "bronze_table": "members",
+  "silver_table": "members",
+  "csv_options": {
+    "delimiter": ",",
+    "encoding": "UTF-8"
+  },
+  "columns": [
+    {
+      "name": "member_id",
+      "type": "string",
+      "required": true,
+      "clean": [
+        "trim",
+        "upper"
+      ],
+      "pattern": "^MBR\\d{7}$",
+      "aliases": [
+        "memberid",
+        "member_no"
+      ]
+    },
+    {
+      "name": "member_name",
+      "type": "string",
+      "clean": [
+        "trim",
+        "collapse_spaces"
+      ],
+      "on_fail": "warn",
+      "aliases": [
+        "name"
+      ]
+    },
+    {
+      "name": "date_of_birth",
+      "type": "date",
+      "formats": [
+        "yyyy-MM-dd",
+        "dd-MM-yyyy",
+        "dd/MM/yyyy",
+        "yyyy/MM/dd",
+        "dd-MMM-yyyy"
+      ],
+      "on_fail": "warn",
+      "min": "1900-01-01"
+    },
+    {
+      "name": "gender",
+      "type": "string",
+      "clean": [
+        "trim",
+        "upper"
+      ],
+      "allowed": [
+        "M",
+        "F",
+        "O",
+        "U"
+      ],
+      "on_fail": "warn"
+    },
+    {
+      "name": "plan_id",
+      "type": "string",
+      "required": true,
+      "clean": [
+        "trim",
+        "upper"
+      ],
+      "pattern": "^PLN-[A-Z0-9]+$",
+      "aliases": [
+        "plan",
+        "plan_code"
+      ]
+    },
+    {
+      "name": "policy_start_date",
+      "type": "date",
+      "required": true,
+      "formats": [
+        "yyyy-MM-dd",
+        "dd-MM-yyyy",
+        "dd/MM/yyyy",
+        "yyyy/MM/dd",
+        "dd-MMM-yyyy"
+      ]
+    },
+    {
+      "name": "policy_end_date",
+      "type": "date",
+      "required": true,
+      "formats": [
+        "yyyy-MM-dd",
+        "dd-MM-yyyy",
+        "dd/MM/yyyy",
+        "yyyy/MM/dd",
+        "dd-MMM-yyyy"
+      ]
+    },
+    {
+      "name": "city",
+      "type": "string",
+      "clean": [
+        "trim",
+        "title"
+      ],
+      "on_fail": "warn"
+    },
+    {
+      "name": "state",
+      "type": "string",
+      "clean": [
+        "trim",
+        "title"
+      ],
+      "on_fail": "warn"
+    },
+    {
+      "name": "employer_group",
+      "type": "string",
+      "clean": [
+        "trim",
+        "collapse_spaces"
+      ],
+      "on_fail": "warn"
+    }
+  ],
+  "dedupe": {
+    "keys": [
+      "member_id"
+    ],
+    "keep": "last",
+    "on_duplicate": "drop"
+  },
+  "references": [
+    {
+      "column": "plan_id",
+      "dataset": "plans",
+      "ref_column": "plan_id",
+      "code": "E303"
+    }
+  ],
+  "row_rules": [
+    {
+      "code": "E404",
+      "name": "policy_end_before_start",
+      "expr": "policy_end_date < policy_start_date",
+      "column": "policy_end_date",
+      "value": "cast(policy_end_date as string)"
+    }
+  ]
+}
