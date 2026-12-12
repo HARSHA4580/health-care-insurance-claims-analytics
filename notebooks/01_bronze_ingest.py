@@ -1,10 +1,3 @@
-%md
-# 01 · Bronze ingest (landing files → bronze Delta)
-Loops over the datasets ADF says are enabled. For each one it reads the **contract**
-(`contracts/<dataset>.json`), so adding a dataset = a new contract + a control-table row, no code change.
-Auto Loader keeps a checkpoint, so only **new files** are read on every run. Everything stays a **string**:
-bronze never rejects or changes data, it only adds lineage columns (`_source_file`, `_ingest_ts`, `_batch_id`, `_run_id`).
-
 # Databricks notebook source
 # MAGIC %md
 # MAGIC # 01 · Bronze ingest (landing files → bronze Delta)

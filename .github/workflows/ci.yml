@@ -1,0 +1,31 @@
+name: CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  test:                                  # this job name is the status check "test" required by the ruleset
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Unit tests (cleaning engine, adjudication, SLA, metrics)
+        run: python -m pytest
+      - name: Contracts and ADF templates are valid JSON; error catalogue SQL is up to date
+        run: |
+          python -c "import json,glob; [json.load(open(f)) for f in glob.glob('contracts/*.json')+glob.glob('config/*.json')+glob.glob('adf_templates/*/*.json')]"
+          python tools/gen_error_catalog_sql.py && git diff --exit-code sql/04_error_catalog.sql
+      - name: Notebooks compile
+        run: python -m py_compile notebooks/*.py
+      - name: No secrets or account keys committed
+        run: |
+          ! grep -RInE "(AccountKey=|DefaultEndpointsProtocol|password\s*=\s*['\"][^'\"<]+['\"]|dapi[0-9a-f]{20,}|sv=20[0-9]{2})" --include=*.py --include=*.json --include=*.sql --include=*.md . 
