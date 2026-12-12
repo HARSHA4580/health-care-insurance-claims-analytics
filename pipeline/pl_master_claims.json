@@ -1,0 +1,420 @@
+{
+	"name": "pl_master_claims",
+	"properties": {
+		"activities": [
+			{
+				"name": "act_01_ingest_landing",
+				"type": "ExecutePipeline",
+				"dependsOn": [],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"pipeline": {
+						"referenceName": "pl_ingest_landing",
+						"type": "PipelineReference"
+					},
+					"waitOnCompletion": true
+				}
+			},
+			{
+				"name": "act_02_bronze",
+				"type": "DatabricksNotebook",
+				"dependsOn": [
+					{
+						"activity": "act_01_ingest_landing",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebookPath": {
+						"value": "@{concat(pipeline().globalParameters.gp_notebook_folder, '/01_bronze_ingest')}",
+						"type": "Expression"
+					},
+					"baseParameters": {
+						"catalog": {
+							"value": "@pipeline().globalParameters.gp_catalog",
+							"type": "Expression"
+						},
+						"storage_account": {
+							"value": "@pipeline().globalParameters.gp_storage_account",
+							"type": "Expression"
+						},
+						"landing_container": {
+							"value": "@pipeline().globalParameters.gp_landing_container",
+							"type": "Expression"
+						},
+						"bronze_container": {
+							"value": "@pipeline().globalParameters.gp_bronze_container",
+							"type": "Expression"
+						},
+						"run_id": {
+							"value": "@pipeline().RunId",
+							"type": "Expression"
+						},
+						"batch_id": {
+							"value": "@{formatDateTime(utcNow(), 'yyyyMMdd_HHmmss')}",
+							"type": "Expression"
+						},
+						"datasets": {
+							"value": "@{if(empty(pipeline().parameters.p_datasets), '', pipeline().parameters.p_datasets)}",
+							"type": "Expression"
+						}
+					}
+				},
+				"linkedServiceName": {
+					"referenceName": "ls_databricks",
+					"type": "LinkedServiceReference"
+				}
+			},
+			{
+				"name": "act_03_silver",
+				"type": "DatabricksNotebook",
+				"dependsOn": [
+					{
+						"activity": "act_02_bronze",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebookPath": {
+						"value": "@{concat(pipeline().globalParameters.gp_notebook_folder, '/02_silver_transform')}",
+						"type": "Expression"
+					},
+					"baseParameters": {
+						"catalog": {
+							"value": "@pipeline().globalParameters.gp_catalog",
+							"type": "Expression"
+						},
+						"run_id": {
+							"value": "@pipeline().RunId",
+							"type": "Expression"
+						},
+						"batch_id": {
+							"value": "@{formatDateTime(utcNow(), 'yyyyMMdd_HHmmss')}",
+							"type": "Expression"
+						},
+						"datasets": {
+							"value": "@{if(empty(pipeline().parameters.p_datasets), '', pipeline().parameters.p_datasets)}",
+							"type": "Expression"
+						},
+						"rules_override": {
+							"value": "@pipeline().parameters.p_rules_override",
+							"type": "Expression"
+						},
+						"as_of_date": {
+							"value": "@pipeline().parameters.p_as_of_date",
+							"type": "Expression"
+						}
+					}
+				},
+				"linkedServiceName": {
+					"referenceName": "ls_databricks",
+					"type": "LinkedServiceReference"
+				}
+			},
+			{
+				"name": "act_04_gold",
+				"type": "DatabricksNotebook",
+				"dependsOn": [
+					{
+						"activity": "act_03_silver",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebookPath": {
+						"value": "@{concat(pipeline().globalParameters.gp_notebook_folder, '/03_gold_and_load')}",
+						"type": "Expression"
+					},
+					"baseParameters": {
+						"catalog": {
+							"value": "@pipeline().globalParameters.gp_catalog",
+							"type": "Expression"
+						},
+						"run_id": {
+							"value": "@pipeline().RunId",
+							"type": "Expression"
+						},
+						"batch_id": {
+							"value": "@{formatDateTime(utcNow(), 'yyyyMMdd_HHmmss')}",
+							"type": "Expression"
+						},
+						"sql_server": {
+							"value": "@pipeline().globalParameters.gp_sql_server",
+							"type": "Expression"
+						},
+						"sql_database": {
+							"value": "@pipeline().globalParameters.gp_sql_db",
+							"type": "Expression"
+						},
+						"secret_scope": {
+							"value": "@pipeline().globalParameters.gp_secret_scope",
+							"type": "Expression"
+						}
+					}
+				},
+				"linkedServiceName": {
+					"referenceName": "ls_databricks",
+					"type": "LinkedServiceReference"
+				}
+			},
+			{
+				"name": "act_05_merge_dbo",
+				"type": "SqlServerStoredProcedure",
+				"dependsOn": [
+					{
+						"activity": "act_04_gold",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"storedProcedureName": "[etl].[usp_MergeGold]",
+					"storedProcedureParameters": {
+						"run_id": {
+							"value": {
+								"value": "@pipeline().RunId",
+								"type": "Expression"
+							},
+							"type": "String"
+						}
+					}
+				},
+				"linkedServiceName": {
+					"referenceName": "ls_azure_sql",
+					"type": "LinkedServiceReference"
+				}
+			},
+			{
+				"name": "act_log_success",
+				"type": "SqlServerStoredProcedure",
+				"dependsOn": [
+					{
+						"activity": "act_05_merge_dbo",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"storedProcedureName": "[etl].[usp_LogAudit]",
+					"storedProcedureParameters": {
+						"batch_id": {
+							"value": {
+								"value": "@{formatDateTime(utcNow(), 'yyyyMMdd_HHmmss')}",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"message": {
+							"value": {
+								"value": "Master pipeline success",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"payload": {
+							"value": {
+								"value": "@activity('act_03_silver').output.runOutput",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"pipeline_name": {
+							"value": {
+								"value": "@pipeline().Pipeline",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"run_id": {
+							"value": {
+								"value": "@pipeline().RunId",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"stage": {
+							"value": {
+								"value": "End",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"status": {
+							"value": {
+								"value": "SUCCEEDED",
+								"type": "Expression"
+							},
+							"type": "String"
+						}
+					}
+				},
+				"linkedServiceName": {
+					"referenceName": "ls_azure_sql",
+					"type": "LinkedServiceReference"
+				}
+			},
+			{
+				"name": "act_log_failure",
+				"type": "SqlServerStoredProcedure",
+				"dependsOn": [
+					{
+						"activity": "act_05_merge_dbo",
+						"dependencyConditions": [
+							"Failed"
+						]
+					},
+					{
+						"activity": "act_01_ingest_landing",
+						"dependencyConditions": [
+							"Failed"
+						]
+					},
+					{
+						"activity": "act_02_bronze",
+						"dependencyConditions": [
+							"Failed"
+						]
+					},
+					{
+						"activity": "act_03_silver",
+						"dependencyConditions": [
+							"Failed"
+						]
+					},
+					{
+						"activity": "act_04_gold",
+						"dependencyConditions": [
+							"Failed"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"storedProcedureName": "[etl].[usp_LogAudit]",
+					"storedProcedureParameters": {
+						"batch_id": {
+							"value": {
+								"value": "@{formatDateTime(utcNow(), 'yyyyMMdd_HHmmss')}",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"message": {
+							"value": {
+								"value": "@{substring(string(coalesce(activity('act_01_ingest_landing').error, activity('act_02_bronze').error, activity('act_03_silver').error, activity('act_04_gold').error, activity('act_05_merge_dbo').error)), 0, 1900)}",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"payload": {
+							"value": null,
+							"type": "String"
+						},
+						"pipeline_name": {
+							"value": {
+								"value": "@pipeline().Pipeline",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"run_id": {
+							"value": {
+								"value": "@pipeline().RunId",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"stage": {
+							"value": {
+								"value": "FAILED",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"status": {
+							"value": {
+								"value": "FAILED",
+								"type": "Expression"
+							},
+							"type": "String"
+						}
+					}
+				},
+				"linkedServiceName": {
+					"referenceName": "ls_azure_sql",
+					"type": "LinkedServiceReference"
+				}
+			}
+		],
+		"parameters": {
+			"p_datasets": {
+				"type": "string"
+			},
+			"p_rules_override": {
+				"type": "string"
+			},
+			"p_as_of_date": {
+				"type": "string"
+			}
+		},
+		"annotations": []
+	}
+}
