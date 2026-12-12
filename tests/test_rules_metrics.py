@@ -137,3 +137,12 @@ def test_monthly_summary_math_reconciles(spark, dims, rules):
     assert s["avg_settlement_days"] == Decimal("18.00")      # (8 + 28) / 2, pending excluded
     assert s["sla_breached_lines"] == 1 and s["settled_claim_lines"] == 2
     assert s["sla_breach_rate"] == Decimal("0.5000")
+
+
+def test_sla_boundary_and_override():
+    from claims_pipeline import pipeline as P
+    default_rules = P.load_rules("config/business_rules.json")
+    assert default_rules["sla_days"] == 15
+ 
+    overridden = P.load_rules("config/business_rules.json", '{"sla_days": 10}')
+    assert overridden["sla_days"] == 10
