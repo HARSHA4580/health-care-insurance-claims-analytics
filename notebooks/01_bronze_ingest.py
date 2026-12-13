@@ -17,7 +17,6 @@ for w in ["catalog", "storage_account", "landing_container", "bronze_container",
     dbutils.widgets.text(w, "")
 p = RT.require({w: dbutils.widgets.get(w) for w in ["catalog", "storage_account", "landing_container", "bronze_container", "run_id", "batch_id"]},
                ["catalog", "storage_account", "landing_container", "bronze_container", "run_id", "batch_id"])
-
 repo_root = os.path.abspath(os.path.join(os.getcwd(), ".."))
 contracts = P.load_contracts(os.path.join(repo_root, "contracts"))
 requested = RT.parse_dataset_list(dbutils.widgets.get("datasets"), list(contracts))
@@ -43,7 +42,7 @@ def ingest(ds: str, contract: dict) -> dict:
     is_text = contract["format"] == "json_lines"
     r = (spark.readStream.format("cloudFiles")
          .option("cloudFiles.schemaLocation", ckpt + "/schema")
-         .option("cloudFiles.schemaEvolutionMode", "none" if is_text else "addNewColumns")
+         .option("cloudFiles.schemaEvolutionMode", "none" if is_text else "addNewColumns")   # 'text' cannot evolve
          .option("cloudFiles.inferColumnTypes", "false"))          # keep every column as string
     if is_text:
         r = r.option("cloudFiles.format", "text")                  # one raw JSON document per row: parsed in silver
@@ -61,6 +60,12 @@ def ingest(ds: str, contract: dict) -> dict:
     df = (df.withColumn("_source_file", F.col("_metadata.file_path"))
             .withColumn("_ingest_ts", F.current_timestamp())
             .withColumn("_batch_id", F.lit(p["batch_id"])).withColumn("_run_id", F.lit(p["run_id"])))
+    # Second safety net next to the Auto Loader checkpoint: a file path that is already in the bronze table is never loaded again,
+    # even if the file was re-copied (new timestamp) or the checkpoint was reset. New data must arrive as a NEW file name.
+    if spark.catalog.tableExists(f"{p['catalog']}.bronze.{contract['bronze_table']}"):
+        seen = [r[0] for r in spark.table(target).select("_source_file").distinct().collect()]
+        if seen:
+            df = df.filter(~F.col("_source_file").isin(seen))
     (df.writeStream.format("delta").option("checkpointLocation", ckpt + "/data").option("mergeSchema", "true")
        .trigger(availableNow=True).toTable(target).awaitTermination())
 

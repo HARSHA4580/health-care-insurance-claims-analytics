@@ -34,14 +34,16 @@ def table(catalog: str, schema: str, name: str) -> str:
 
 def parse_dataset_list(raw: str, all_datasets: List[str]) -> List[str]:
     """ADF passes the enabled datasets as JSON ['claims','members',...]. Empty = every contract."""
-    if not raw or not raw.strip():
-        return list(all_datasets)
+    if not raw or raw.strip().lower() in ("", "[]", "null", "none", "all", "latest"):
+        return list(all_datasets)          # ADF cannot send an empty value, so '[]' means "every dataset"
     try:
         v = json.loads(raw)
     except json.JSONDecodeError:
         v = [x.strip() for x in raw.split(",") if x.strip()]
     if not isinstance(v, list):
         raise PipelineError("E003", "datasets parameter must be a JSON list")
+    if not v:
+        return list(all_datasets)
     return [safe_ident(str(x), "dataset") for x in v]
 
 
