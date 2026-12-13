@@ -116,7 +116,7 @@
 							"type": "Expression"
 						},
 						"datasets": {
-							"value": "@if(empty(pipeline().parameters.p_datasets),'',pipeline().parameters.p_datasets)",
+							"value": "@if(empty(pipeline().parameters.p_datasets),'[]',pipeline().parameters.p_datasets)\n",
 							"type": "Expression"
 						},
 						"rules_override": {
