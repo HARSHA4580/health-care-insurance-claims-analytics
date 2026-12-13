@@ -68,7 +68,7 @@
 							"type": "Expression"
 						},
 						"datasets": {
-							"value": "@if(empty(pipeline().parameters.p_datasets),'[]',pipeline().parameters.p_datasets)\n",
+							"value": "@if(empty(pipeline().parameters.p_datasets), '[]', string(pipeline().parameters.p_datasets))\n",
 							"type": "Expression"
 						}
 					}
@@ -116,15 +116,15 @@
 							"type": "Expression"
 						},
 						"datasets": {
-							"value": "@if(empty(pipeline().parameters.p_datasets),'[]',pipeline().parameters.p_datasets)\n",
+							"value": "@if(empty(pipeline().parameters.p_datasets), '[]', string(pipeline().parameters.p_datasets))\n",
 							"type": "Expression"
 						},
 						"rules_override": {
-							"value": "@if(empty(pipeline().parameters.p_rules_override),'{}',pipeline().parameters.p_rules_override)",
+							"value": "@if(empty(pipeline().parameters.p_rules_override), '{}', string(pipeline().parameters.p_rules_override))\n",
 							"type": "Expression"
 						},
 						"as_of_date": {
-							"value": "@if(empty(pipeline().parameters.p_as_of_date),'latest',pipeline().parameters.p_as_of_date)",
+							"value": "@if(empty(pipeline().parameters.p_as_of_date), 'latest', string(pipeline().parameters.p_as_of_date))\n",
 							"type": "Expression"
 						}
 					}
