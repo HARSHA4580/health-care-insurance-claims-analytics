@@ -1,0 +1,554 @@
+{
+	"name": "pl_ingest_dataset",
+	"properties": {
+		"description": "ONE dataset: list the files in its source folder and copy each unchanged to the lake. Driven by etl.DatasetControl.",
+		"activities": [
+			{
+				"name": "gm_list_files",
+				"type": "GetMetadata",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"dataset": {
+						"referenceName": "ds_blob_binary",
+						"type": "DatasetReference",
+						"parameters": {
+							"p_container": {
+								"value": "@pipeline().parameters.p_source_container",
+								"type": "Expression"
+							},
+							"p_folder": {
+								"value": "@pipeline().parameters.p_source_folder",
+								"type": "Expression"
+							}
+						}
+					},
+					"fieldList": [
+						"childItems"
+					],
+					"storeSettings": {
+						"type": "AzureBlobStorageReadSettings",
+						"recursive": false
+					},
+					"formatSettings": {
+						"type": "BinaryReadSettings"
+					}
+				}
+			},
+			{
+				"name": "flt_files",
+				"type": "Filter",
+				"dependsOn": [
+					{
+						"activity": "gm_list_files",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"items": {
+						"value": "@activity('gm_list_files').output.childItems",
+						"type": "Expression"
+					},
+					"condition": {
+						"value": "@and(equals(item().type,'File'), endswith(toLower(item().name), toLower(pipeline().parameters.p_extension)))",
+						"type": "Expression"
+					}
+				}
+			},
+			{
+				"name": "if_has_files",
+				"type": "IfCondition",
+				"dependsOn": [
+					{
+						"activity": "flt_files",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"expression": {
+						"value": "@greater(activity('flt_files').output.FilteredItemsCount, 0)",
+						"type": "Expression"
+					},
+					"ifFalseActivities": [
+						{
+							"name": "if_required",
+							"type": "IfCondition",
+							"dependsOn": [],
+							"userProperties": [],
+							"typeProperties": {
+								"expression": {
+									"value": "@or(equals(toLower(string(pipeline().parameters.p_is_required)),'true'), equals(string(pipeline().parameters.p_is_required),'1'))",
+									"type": "Expression"
+								},
+								"ifFalseActivities": [
+									{
+										"name": "sp_log_no_files",
+										"type": "SqlServerStoredProcedure",
+										"dependsOn": [],
+										"policy": {
+											"timeout": "0.12:00:00",
+											"retry": 0,
+											"retryIntervalInSeconds": 30,
+											"secureOutput": false,
+											"secureInput": false
+										},
+										"userProperties": [],
+										"typeProperties": {
+											"storedProcedureName": "[etl].[usp_LogPipelineRun]",
+											"storedProcedureParameters": {
+												"run_id": {
+													"value": {
+														"value": "@pipeline().parameters.p_run_id",
+														"type": "Expression"
+													},
+													"type": "String"
+												},
+												"pipeline_name": {
+													"value": {
+														"value": "@pipeline().Pipeline",
+														"type": "Expression"
+													},
+													"type": "String"
+												},
+												"activity_name": {
+													"value": {
+														"value": "@pipeline().parameters.p_dataset",
+														"type": "Expression"
+													},
+													"type": "String"
+												},
+												"status": {
+													"value": "Skipped",
+													"type": "String"
+												},
+												"message": {
+													"value": "optional dataset: no files this run",
+													"type": "String"
+												}
+											}
+										},
+										"linkedServiceName": {
+											"referenceName": "ls_azure_sql",
+											"type": "LinkedServiceReference"
+										}
+									}
+								],
+								"ifTrueActivities": [
+									{
+										"name": "fail_no_files",
+										"type": "Fail",
+										"dependsOn": [],
+										"userProperties": [],
+										"typeProperties": {
+											"message": {
+												"value": "@concat('[E001] required dataset ', pipeline().parameters.p_dataset, ' has no ', pipeline().parameters.p_extension, ' files in ', pipeline().parameters.p_source_container, '/', pipeline().parameters.p_source_folder)",
+												"type": "Expression"
+											},
+											"errorCode": "E001"
+										}
+									}
+								]
+							}
+						}
+					],
+					"ifTrueActivities": [
+						{
+							"name": "fe_files",
+							"type": "ForEach",
+							"dependsOn": [],
+							"userProperties": [],
+							"typeProperties": {
+								"items": {
+									"value": "@activity('flt_files').output.Value",
+									"type": "Expression"
+								},
+								"isSequential": false,
+								"batchCount": 4,
+								"activities": [
+									{
+										"name": "gm_already_in_lake",
+										"type": "GetMetadata",
+										"dependsOn": [],
+										"policy": {
+											"timeout": "0.12:00:00",
+											"retry": 0,
+											"retryIntervalInSeconds": 30,
+											"secureOutput": false,
+											"secureInput": false
+										},
+										"userProperties": [],
+										"typeProperties": {
+											"dataset": {
+												"referenceName": "ds_adls_binary",
+												"type": "DatasetReference",
+												"parameters": {
+													"p_container": {
+														"value": "@pipeline().parameters.p_target_container",
+														"type": "Expression"
+													},
+													"p_folder": {
+														"value": "@pipeline().parameters.p_target_folder",
+														"type": "Expression"
+													},
+													"p_file": {
+														"value": "@item().name",
+														"type": "Expression"
+													}
+												}
+											},
+											"fieldList": [
+												"exists"
+											],
+											"storeSettings": {
+												"type": "AzureBlobFSReadSettings",
+												"recursive": false
+											},
+											"formatSettings": {
+												"type": "BinaryReadSettings"
+											}
+										}
+									},
+									{
+										"name": "if_new_file",
+										"type": "IfCondition",
+										"dependsOn": [
+											{
+												"activity": "gm_already_in_lake",
+												"dependencyConditions": [
+													"Succeeded"
+												]
+											}
+										],
+										"userProperties": [],
+										"typeProperties": {
+											"expression": {
+												"value": "@not(activity('gm_already_in_lake').output.exists)",
+												"type": "Expression"
+											},
+											"ifFalseActivities": [
+												{
+													"name": "sp_log_file_skipped",
+													"type": "SqlServerStoredProcedure",
+													"dependsOn": [],
+													"policy": {
+														"timeout": "0.12:00:00",
+														"retry": 0,
+														"retryIntervalInSeconds": 30,
+														"secureOutput": false,
+														"secureInput": false
+													},
+													"userProperties": [],
+													"typeProperties": {
+														"storedProcedureName": "[etl].[usp_LogPipelineRun]",
+														"storedProcedureParameters": {
+															"run_id": {
+																"value": {
+																	"value": "@pipeline().parameters.p_run_id",
+																	"type": "Expression"
+																},
+																"type": "String"
+															},
+															"pipeline_name": {
+																"value": {
+																	"value": "@pipeline().Pipeline",
+																	"type": "Expression"
+																},
+																"type": "String"
+															},
+															"activity_name": {
+																"value": {
+																	"value": "@concat(pipeline().parameters.p_dataset,': ',item().name)",
+																	"type": "Expression"
+																},
+																"type": "String"
+															},
+															"status": {
+																"value": "Skipped",
+																"type": "String"
+															},
+															"message": {
+																"value": "already in landing: not copied again",
+																"type": "String"
+															}
+														}
+													},
+													"linkedServiceName": {
+														"referenceName": "ls_azure_sql",
+														"type": "LinkedServiceReference"
+													}
+												}
+											],
+											"ifTrueActivities": [
+												{
+													"name": "cp_file",
+													"type": "Copy",
+													"dependsOn": [],
+													"policy": {
+														"timeout": "0.00:30:00",
+														"retry": 1,
+														"retryIntervalInSeconds": 30,
+														"secureOutput": false,
+														"secureInput": false
+													},
+													"userProperties": [],
+													"typeProperties": {
+														"source": {
+															"type": "BinarySource",
+															"storeSettings": {
+																"type": "AzureBlobStorageReadSettings",
+																"recursive": false
+															},
+															"formatSettings": {
+																"type": "BinaryReadSettings"
+															}
+														},
+														"sink": {
+															"type": "BinarySink",
+															"storeSettings": {
+																"type": "AzureBlobFSWriteSettings"
+															}
+														},
+														"enableStaging": false
+													},
+													"inputs": [
+														{
+															"referenceName": "ds_blob_binary",
+															"type": "DatasetReference",
+															"parameters": {
+																"p_container": {
+																	"value": "@pipeline().parameters.p_source_container",
+																	"type": "Expression"
+																},
+																"p_folder": {
+																	"value": "@pipeline().parameters.p_source_folder",
+																	"type": "Expression"
+																},
+																"p_file": {
+																	"value": "@item().name",
+																	"type": "Expression"
+																}
+															}
+														}
+													],
+													"outputs": [
+														{
+															"referenceName": "ds_adls_binary",
+															"type": "DatasetReference",
+															"parameters": {
+																"p_container": {
+																	"value": "@pipeline().parameters.p_target_container",
+																	"type": "Expression"
+																},
+																"p_folder": {
+																	"value": "@pipeline().parameters.p_target_folder",
+																	"type": "Expression"
+																},
+																"p_file": {
+																	"value": "@item().name",
+																	"type": "Expression"
+																}
+															}
+														}
+													]
+												},
+												{
+													"name": "sp_log_file_ok",
+													"type": "SqlServerStoredProcedure",
+													"dependsOn": [
+														{
+															"activity": "cp_file",
+															"dependencyConditions": [
+																"Succeeded"
+															]
+														}
+													],
+													"policy": {
+														"timeout": "0.12:00:00",
+														"retry": 0,
+														"retryIntervalInSeconds": 30,
+														"secureOutput": false,
+														"secureInput": false
+													},
+													"userProperties": [],
+													"typeProperties": {
+														"storedProcedureName": "[etl].[usp_LogPipelineRun]",
+														"storedProcedureParameters": {
+															"run_id": {
+																"value": {
+																	"value": "@pipeline().parameters.p_run_id",
+																	"type": "Expression"
+																},
+																"type": "String"
+															},
+															"pipeline_name": {
+																"value": {
+																	"value": "@pipeline().Pipeline",
+																	"type": "Expression"
+																},
+																"type": "String"
+															},
+															"activity_name": {
+																"value": {
+																	"value": "@concat(pipeline().parameters.p_dataset,': ',item().name)",
+																	"type": "Expression"
+																},
+																"type": "String"
+															},
+															"status": {
+																"value": "Succeeded",
+																"type": "String"
+															},
+															"files_copied": {
+																"value": {
+																	"value": "@activity('cp_file').output.filesWritten",
+																	"type": "Expression"
+																},
+																"type": "Int32"
+															},
+															"bytes_copied": {
+																"value": {
+																	"value": "@activity('cp_file').output.dataWritten",
+																	"type": "Expression"
+																},
+																"type": "Int64"
+															}
+														}
+													},
+													"linkedServiceName": {
+														"referenceName": "ls_azure_sql",
+														"type": "LinkedServiceReference"
+													}
+												},
+												{
+													"name": "sp_log_file_failed",
+													"type": "SqlServerStoredProcedure",
+													"dependsOn": [
+														{
+															"activity": "cp_file",
+															"dependencyConditions": [
+																"Failed"
+															]
+														}
+													],
+													"policy": {
+														"timeout": "0.12:00:00",
+														"retry": 0,
+														"retryIntervalInSeconds": 30,
+														"secureOutput": false,
+														"secureInput": false
+													},
+													"userProperties": [],
+													"typeProperties": {
+														"storedProcedureName": "[etl].[usp_LogPipelineRun]",
+														"storedProcedureParameters": {
+															"run_id": {
+																"value": {
+																	"value": "@pipeline().parameters.p_run_id",
+																	"type": "Expression"
+																},
+																"type": "String"
+															},
+															"pipeline_name": {
+																"value": {
+																	"value": "@pipeline().Pipeline",
+																	"type": "Expression"
+																},
+																"type": "String"
+															},
+															"activity_name": {
+																"value": {
+																	"value": "@concat(pipeline().parameters.p_dataset,': ',item().name)",
+																	"type": "Expression"
+																},
+																"type": "String"
+															},
+															"status": {
+																"value": "Failed",
+																"type": "String"
+															},
+															"message": {
+																"value": {
+																	"value": "@activity('cp_file').error.message",
+																	"type": "Expression"
+																},
+																"type": "String"
+															}
+														}
+													},
+													"linkedServiceName": {
+														"referenceName": "ls_azure_sql",
+														"type": "LinkedServiceReference"
+													}
+												},
+												{
+													"name": "fail_copy",
+													"type": "Fail",
+													"dependsOn": [
+														{
+															"activity": "sp_log_file_failed",
+															"dependencyConditions": [
+																"Succeeded"
+															]
+														}
+													],
+													"userProperties": [],
+													"typeProperties": {
+														"message": {
+															"value": "@concat('[E005] copy failed for ', pipeline().parameters.p_dataset, ': ', item().name)",
+															"type": "Expression"
+														},
+														"errorCode": "E005"
+													}
+												}
+											]
+										}
+									}
+								]
+							}
+						}
+					]
+				}
+			}
+		],
+		"parameters": {
+			"p_run_id": {
+				"type": "string"
+			},
+			"p_dataset": {
+				"type": "string"
+			},
+			"p_source_container": {
+				"type": "string"
+			},
+			"p_source_folder": {
+				"type": "string"
+			},
+			"p_target_container": {
+				"type": "string"
+			},
+			"p_target_folder": {
+				"type": "string"
+			},
+			"p_extension": {
+				"type": "string"
+			},
+			"p_is_required": {
+				"type": "string"
+			}
+		},
+		"annotations": []
+	}
+}

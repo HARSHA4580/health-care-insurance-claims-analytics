@@ -1,0 +1,108 @@
+{
+	"name": "pl_ingest_all",
+	"properties": {
+		"description": "Reads etl.DatasetControl and runs pl_ingest_dataset once per enabled dataset (3 in parallel). No file or folder name appears in this pipeline.",
+		"activities": [
+			{
+				"name": "lkp_control",
+				"type": "Lookup",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"source": {
+						"type": "AzureSqlSource",
+						"sqlReaderQuery": "SELECT dataset_name, source_container, source_folder, target_container, target_folder, file_extension, CASE WHEN is_required = 1 THEN 'True' ELSE 'False' END AS is_required FROM etl.DatasetControl WHERE is_enabled = 1 ORDER BY load_order, dataset_name",
+						"queryTimeout": "02:00:00",
+						"partitionOption": "None"
+					},
+					"dataset": {
+						"referenceName": "ds_sql_control",
+						"type": "DatasetReference"
+					},
+					"firstRowOnly": false
+				}
+			},
+			{
+				"name": "fe_datasets",
+				"type": "ForEach",
+				"dependsOn": [
+					{
+						"activity": "lkp_control",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"items": {
+						"value": "@activity('lkp_control').output.value",
+						"type": "Expression"
+					},
+					"isSequential": false,
+					"batchCount": 3,
+					"activities": [
+						{
+							"name": "ep_ingest_dataset",
+							"type": "ExecutePipeline",
+							"dependsOn": [],
+							"policy": {
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"pipeline": {
+									"referenceName": "pl_ingest_dataset",
+									"type": "PipelineReference"
+								},
+								"waitOnCompletion": true,
+								"parameters": {
+									"p_run_id": {
+										"value": "@pipeline().RunId",
+										"type": "Expression"
+									},
+									"p_dataset": {
+										"value": "@item().dataset_name",
+										"type": "Expression"
+									},
+									"p_source_container": {
+										"value": "@item().source_container",
+										"type": "Expression"
+									},
+									"p_source_folder": {
+										"value": "@item().source_folder",
+										"type": "Expression"
+									},
+									"p_target_container": {
+										"value": "@item().target_container",
+										"type": "Expression"
+									},
+									"p_target_folder": {
+										"value": "@item().target_folder",
+										"type": "Expression"
+									},
+									"p_extension": {
+										"value": "@item().file_extension",
+										"type": "Expression"
+									},
+									"p_is_required": {
+										"value": "@item().is_required",
+										"type": "Expression"
+									}
+								}
+							}
+						}
+					]
+				}
+			}
+		],
+		"annotations": []
+	}
+}
