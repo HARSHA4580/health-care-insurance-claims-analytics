@@ -1,0 +1,38 @@
+{
+	"gp_storage_account": {
+		"type": "string",
+		"value": "stadlsclaimsp5"
+	},
+	"gp_source_container": {
+		"type": "string",
+		"value": "rawdata"
+	},
+	"gp_landing_container": {
+		"type": "string",
+		"value": "landing"
+	},
+	"gp_bronze_container": {
+		"type": "string",
+		"value": "bronze"
+	},
+	"gp_sql_server": {
+		"type": "string",
+		"value": "sqlsrv-healthcare-claims-p5.database.windows.net"
+	},
+	"gp_sql_db": {
+		"type": "string",
+		"value": "sqldb-healthcare-claims-p5"
+	},
+	"gp_catalog": {
+		"type": "string",
+		"value": "claims_p5"
+	},
+	"gp_secret_scope": {
+		"type": "string",
+		"value": "kv-claims-scope"
+	},
+	"gp_notebook_folder": {
+		"type": "string",
+		"value": "/Workspace/Users/yashwanth.manikanta-yashwanth@capgemini.com/health-care-insurance-claims-analytics/notebooks"
+	}
+}

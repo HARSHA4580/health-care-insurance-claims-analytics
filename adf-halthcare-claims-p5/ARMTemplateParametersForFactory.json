@@ -1,0 +1,30 @@
+{
+	"$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"value": "adf-halthcare-claims-p5"
+		},
+		"ls_adls_lake_properties_typeProperties_url": {
+			"value": "https://stadlsclaimsp5.dfs.core.windows.net/"
+		},
+		"ls_azure_sql_properties_typeProperties_server": {
+			"value": "sqlsrv-healthcare-claims-p5.database.windows.net"
+		},
+		"ls_azure_sql_properties_typeProperties_database": {
+			"value": "sqldb-healthcare-claims-p5"
+		},
+		"ls_azure_sql_properties_typeProperties_userName": {
+			"value": "sqladmin_claims"
+		},
+		"ls_blob_source_properties_typeProperties_connectionString_secretName": {
+			"value": "source-blob-conn-str"
+		},
+		"ls_databricks_properties_typeProperties_existingClusterId": {
+			"value": "1211-061659-qnqqa5jv"
+		},
+		"ls_keyvault_properties_typeProperties_baseUrl": {
+			"value": "https://kv-healthcare-claims-p5.vault.azure.net/"
+		}
+	}
+}
