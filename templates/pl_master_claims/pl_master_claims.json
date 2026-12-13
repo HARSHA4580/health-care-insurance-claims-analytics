@@ -1,0 +1,1085 @@
+{
+	"$schema": "http://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"type": "string",
+			"metadata": "Data Factory name"
+		},
+		"ls_databricks": {
+			"type": "string"
+		},
+		"ls_azure_sql": {
+			"type": "string"
+		},
+		"ls_blob_source": {
+			"type": "string"
+		},
+		"ls_adls_lake": {
+			"type": "string"
+		}
+	},
+	"variables": {
+		"factoryId": "[concat('Microsoft.DataFactory/factories/', parameters('factoryName'))]"
+	},
+	"resources": [
+		{
+			"name": "[concat(parameters('factoryName'), '/pl_master_claims')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"activities": [
+					{
+						"name": "act_01_ingest_landing",
+						"type": "ExecutePipeline",
+						"dependsOn": [],
+						"policy": {
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"pipeline": {
+								"referenceName": "pl_ingest_all",
+								"type": "PipelineReference"
+							},
+							"waitOnCompletion": true
+						}
+					},
+					{
+						"name": "act_02_bronze",
+						"type": "DatabricksNotebook",
+						"dependsOn": [
+							{
+								"activity": "act_01_ingest_landing",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebookPath": {
+								"value": "@{concat(pipeline().globalParameters.gp_notebook_folder, '/01_bronze_ingest')}",
+								"type": "Expression"
+							},
+							"baseParameters": {
+								"catalog": {
+									"value": "@pipeline().globalParameters.gp_catalog",
+									"type": "Expression"
+								},
+								"storage_account": {
+									"value": "@pipeline().globalParameters.gp_storage_account",
+									"type": "Expression"
+								},
+								"landing_container": {
+									"value": "@pipeline().globalParameters.gp_landing_container",
+									"type": "Expression"
+								},
+								"bronze_container": {
+									"value": "@pipeline().globalParameters.gp_bronze_container",
+									"type": "Expression"
+								},
+								"run_id": {
+									"value": "@pipeline().RunId",
+									"type": "Expression"
+								},
+								"batch_id": {
+									"value": "@{formatDateTime(utcNow(), 'yyyyMMdd_HHmmss')}",
+									"type": "Expression"
+								},
+								"datasets": {
+									"value": "@if(empty(pipeline().parameters.p_datasets),'[]',pipeline().parameters.p_datasets)\n",
+									"type": "Expression"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "[parameters('ls_databricks')]",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "act_03_silver",
+						"type": "DatabricksNotebook",
+						"dependsOn": [
+							{
+								"activity": "act_02_bronze",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebookPath": {
+								"value": "@{concat(pipeline().globalParameters.gp_notebook_folder, '/02_silver_transform')}",
+								"type": "Expression"
+							},
+							"baseParameters": {
+								"catalog": {
+									"value": "@pipeline().globalParameters.gp_catalog",
+									"type": "Expression"
+								},
+								"run_id": {
+									"value": "@pipeline().RunId",
+									"type": "Expression"
+								},
+								"batch_id": {
+									"value": "@{formatDateTime(utcNow(), 'yyyyMMdd_HHmmss')}",
+									"type": "Expression"
+								},
+								"datasets": {
+									"value": "@if(empty(pipeline().parameters.p_datasets),'[]',pipeline().parameters.p_datasets)\n",
+									"type": "Expression"
+								},
+								"rules_override": {
+									"value": "@if(empty(pipeline().parameters.p_rules_override),'{}',pipeline().parameters.p_rules_override)",
+									"type": "Expression"
+								},
+								"as_of_date": {
+									"value": "@if(empty(pipeline().parameters.p_as_of_date),'latest',pipeline().parameters.p_as_of_date)",
+									"type": "Expression"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "[parameters('ls_databricks')]",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "act_04_gold",
+						"type": "DatabricksNotebook",
+						"dependsOn": [
+							{
+								"activity": "act_03_silver",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"notebookPath": {
+								"value": "@{concat(pipeline().globalParameters.gp_notebook_folder, '/03_gold_and_load')}",
+								"type": "Expression"
+							},
+							"baseParameters": {
+								"catalog": {
+									"value": "@pipeline().globalParameters.gp_catalog",
+									"type": "Expression"
+								},
+								"run_id": {
+									"value": "@pipeline().RunId",
+									"type": "Expression"
+								},
+								"batch_id": {
+									"value": "@{formatDateTime(utcNow(), 'yyyyMMdd_HHmmss')}",
+									"type": "Expression"
+								},
+								"sql_server": {
+									"value": "@pipeline().globalParameters.gp_sql_server",
+									"type": "Expression"
+								},
+								"sql_database": {
+									"value": "@pipeline().globalParameters.gp_sql_db",
+									"type": "Expression"
+								},
+								"secret_scope": {
+									"value": "@pipeline().globalParameters.gp_secret_scope",
+									"type": "Expression"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "[parameters('ls_databricks')]",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "act_05_merge_dbo",
+						"type": "SqlServerStoredProcedure",
+						"dependsOn": [
+							{
+								"activity": "act_04_gold",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"storedProcedureName": "[[etl].[usp_MergeGold]",
+							"storedProcedureParameters": {
+								"run_id": {
+									"value": {
+										"value": "@pipeline().RunId",
+										"type": "Expression"
+									},
+									"type": "String"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "[parameters('ls_azure_sql')]",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "act_log_success",
+						"type": "SqlServerStoredProcedure",
+						"dependsOn": [
+							{
+								"activity": "act_05_merge_dbo",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"storedProcedureName": "[[etl].[usp_LogAudit]",
+							"storedProcedureParameters": {
+								"batch_id": {
+									"value": {
+										"value": "@{formatDateTime(utcNow(), 'yyyyMMdd_HHmmss')}",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"message": {
+									"value": {
+										"value": "Master pipeline success",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"payload": {
+									"value": {
+										"value": "@activity('act_03_silver').output.runOutput",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"pipeline_name": {
+									"value": {
+										"value": "@pipeline().Pipeline",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"run_id": {
+									"value": {
+										"value": "@pipeline().RunId",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"stage": {
+									"value": {
+										"value": "End",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"status": {
+									"value": {
+										"value": "SUCCEEDED",
+										"type": "Expression"
+									},
+									"type": "String"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "[parameters('ls_azure_sql')]",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "act_log_failure",
+						"type": "SqlServerStoredProcedure",
+						"dependsOn": [
+							{
+								"activity": "act_05_merge_dbo",
+								"dependencyConditions": [
+									"Failed"
+								]
+							},
+							{
+								"activity": "act_01_ingest_landing",
+								"dependencyConditions": [
+									"Failed"
+								]
+							},
+							{
+								"activity": "act_02_bronze",
+								"dependencyConditions": [
+									"Failed"
+								]
+							},
+							{
+								"activity": "act_03_silver",
+								"dependencyConditions": [
+									"Failed"
+								]
+							},
+							{
+								"activity": "act_04_gold",
+								"dependencyConditions": [
+									"Failed"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"storedProcedureName": "[[etl].[usp_LogAudit]",
+							"storedProcedureParameters": {
+								"batch_id": {
+									"value": {
+										"value": "@{formatDateTime(utcNow(), 'yyyyMMdd_HHmmss')}",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"message": {
+									"value": {
+										"value": "@{substring(string(coalesce(activity('act_01_ingest_landing').error, activity('act_02_bronze').error, activity('act_03_silver').error, activity('act_04_gold').error, activity('act_05_merge_dbo').error)), 0, 1900)}",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"payload": {
+									"value": null,
+									"type": "String"
+								},
+								"pipeline_name": {
+									"value": {
+										"value": "@pipeline().Pipeline",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"run_id": {
+									"value": {
+										"value": "@pipeline().RunId",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"stage": {
+									"value": {
+										"value": "FAILED",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"status": {
+									"value": {
+										"value": "FAILED",
+										"type": "Expression"
+									},
+									"type": "String"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "[parameters('ls_azure_sql')]",
+							"type": "LinkedServiceReference"
+						}
+					}
+				],
+				"parameters": {
+					"p_datasets": {
+						"type": "string"
+					},
+					"p_rules_override": {
+						"type": "string"
+					},
+					"p_as_of_date": {
+						"type": "string"
+					}
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/pipelines/pl_ingest_all')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/pl_ingest_all')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"description": "Reads etl.DatasetControl and runs pl_ingest_dataset once per enabled dataset (3 in parallel). No file or folder name appears in this pipeline.",
+				"activities": [
+					{
+						"name": "lkp_control",
+						"type": "Lookup",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"source": {
+								"type": "AzureSqlSource",
+								"sqlReaderQuery": "SELECT dataset_name, source_container, source_folder, target_container, target_folder, file_extension, CASE WHEN is_required = 1 THEN 'True' ELSE 'False' END AS is_required FROM etl.DatasetControl WHERE is_enabled = 1 ORDER BY load_order, dataset_name",
+								"queryTimeout": "02:00:00",
+								"partitionOption": "None"
+							},
+							"dataset": {
+								"referenceName": "ds_sql_control",
+								"type": "DatasetReference"
+							},
+							"firstRowOnly": false
+						}
+					},
+					{
+						"name": "fe_datasets",
+						"type": "ForEach",
+						"dependsOn": [
+							{
+								"activity": "lkp_control",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"items": {
+								"value": "@activity('lkp_control').output.value",
+								"type": "Expression"
+							},
+							"isSequential": false,
+							"batchCount": 3,
+							"activities": [
+								{
+									"name": "ep_ingest_dataset",
+									"type": "ExecutePipeline",
+									"dependsOn": [],
+									"policy": {
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"pipeline": {
+											"referenceName": "pl_ingest_dataset",
+											"type": "PipelineReference"
+										},
+										"waitOnCompletion": true,
+										"parameters": {
+											"p_run_id": {
+												"value": "@pipeline().RunId",
+												"type": "Expression"
+											},
+											"p_dataset": {
+												"value": "@item().dataset_name",
+												"type": "Expression"
+											},
+											"p_source_container": {
+												"value": "@item().source_container",
+												"type": "Expression"
+											},
+											"p_source_folder": {
+												"value": "@item().source_folder",
+												"type": "Expression"
+											},
+											"p_target_container": {
+												"value": "@item().target_container",
+												"type": "Expression"
+											},
+											"p_target_folder": {
+												"value": "@item().target_folder",
+												"type": "Expression"
+											},
+											"p_extension": {
+												"value": "@item().file_extension",
+												"type": "Expression"
+											},
+											"p_is_required": {
+												"value": "@item().is_required",
+												"type": "Expression"
+											}
+										}
+									}
+								}
+							]
+						}
+					}
+				],
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/ds_sql_control')]",
+				"[concat(variables('factoryId'), '/pipelines/pl_ingest_dataset')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_sql_control')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "[parameters('ls_azure_sql')]",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "AzureSqlTable",
+				"schema": []
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/pl_ingest_dataset')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"description": "ONE dataset: list files in source folder, skip files already in landing, and copy new ones unchanged.",
+				"activities": [
+					{
+						"name": "gm_list_files",
+						"type": "GetMetadata",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataset": {
+								"referenceName": "ds_blob_binary_source",
+								"type": "DatasetReference",
+								"parameters": {
+									"p_container": {
+										"value": "@pipeline().parameters.p_source_container",
+										"type": "Expression"
+									},
+									"p_folder": {
+										"value": "@pipeline().parameters.p_source_folder",
+										"type": "Expression"
+									}
+								}
+							},
+							"fieldList": [
+								"childItems"
+							],
+							"storeSettings": {
+								"type": "AzureBlobStorageReadSettings",
+								"recursive": false
+							},
+							"formatSettings": {
+								"type": "BinaryReadSettings"
+							}
+						}
+					},
+					{
+						"name": "flt_files",
+						"type": "Filter",
+						"dependsOn": [
+							{
+								"activity": "gm_list_files",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"items": {
+								"value": "@activity('gm_list_files').output.childItems",
+								"type": "Expression"
+							},
+							"condition": {
+								"value": "@and(equals(item().type,'File'), endswith(toLower(item().name), toLower(pipeline().parameters.p_extension)))",
+								"type": "Expression"
+							}
+						}
+					},
+					{
+						"name": "fe_files",
+						"type": "ForEach",
+						"dependsOn": [
+							{
+								"activity": "flt_files",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"items": {
+								"value": "@activity('flt_files').output.Value",
+								"type": "Expression"
+							},
+							"isSequential": false,
+							"batchCount": 4,
+							"activities": [
+								{
+									"name": "gm_already_in_lake",
+									"type": "GetMetadata",
+									"dependsOn": [],
+									"policy": {
+										"timeout": "0.12:00:00",
+										"retry": 0,
+										"retryIntervalInSeconds": 30
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"dataset": {
+											"referenceName": "ds_adls_binary",
+											"type": "DatasetReference",
+											"parameters": {
+												"p_container": {
+													"value": "@pipeline().parameters.p_target_container",
+													"type": "Expression"
+												},
+												"p_folder": {
+													"value": "@pipeline().parameters.p_target_folder",
+													"type": "Expression"
+												},
+												"p_file": {
+													"value": "@item().name",
+													"type": "Expression"
+												}
+											}
+										},
+										"fieldList": [
+											"exists"
+										],
+										"storeSettings": {
+											"type": "AzureBlobFSReadSettings",
+											"recursive": false
+										},
+										"formatSettings": {
+											"type": "BinaryReadSettings"
+										}
+									}
+								},
+								{
+									"name": "if_new_file",
+									"type": "IfCondition",
+									"dependsOn": [
+										{
+											"activity": "gm_already_in_lake",
+											"dependencyConditions": [
+												"Succeeded"
+											]
+										}
+									],
+									"userProperties": [],
+									"typeProperties": {
+										"expression": {
+											"value": "@not(activity('gm_already_in_lake').output.exists)",
+											"type": "Expression"
+										},
+										"ifFalseActivities": [
+											{
+												"name": "log_skipped",
+												"type": "SqlServerStoredProcedure",
+												"dependsOn": [],
+												"policy": {
+													"retry": 0,
+													"retryIntervalInSeconds": 30,
+													"secureOutput": false,
+													"secureInput": false
+												},
+												"userProperties": [],
+												"typeProperties": {
+													"storedProcedureName": "[[etl].[usp_LogPipelineRun]",
+													"storedProcedureParameters": {
+														"run_id": {
+															"value": {
+																"value": "@pipeline().parameters.p_run_id",
+																"type": "Expression"
+															},
+															"type": "String"
+														},
+														"pipeline_name": {
+															"value": {
+																"value": "@pipeline().Pipeline",
+																"type": "Expression"
+															},
+															"type": "String"
+														},
+														"activity_name": {
+															"value": {
+																"value": "@{concat(pipeline().parameters.p_dataset, '/', item().name)}",
+																"type": "Expression"
+															},
+															"type": "String"
+														},
+														"status": {
+															"value": "Skipped",
+															"type": "String"
+														},
+														"files_copied": {
+															"value": "0",
+															"type": "Int32"
+														},
+														"bytes_copied": {
+															"value": "0",
+															"type": "Int64"
+														},
+														"message": {
+															"value": "File already exists in landing",
+															"type": "String"
+														}
+													}
+												},
+												"linkedServiceName": {
+													"referenceName": "[parameters('ls_azure_sql')]",
+													"type": "LinkedServiceReference"
+												}
+											}
+										],
+										"ifTrueActivities": [
+											{
+												"name": "cp_file",
+												"type": "Copy",
+												"dependsOn": [],
+												"policy": {
+													"timeout": "0.00:30:00",
+													"retry": 1,
+													"retryIntervalInSeconds": 30
+												},
+												"userProperties": [],
+												"typeProperties": {
+													"source": {
+														"type": "BinarySource",
+														"storeSettings": {
+															"type": "AzureBlobStorageReadSettings",
+															"recursive": false
+														},
+														"formatSettings": {
+															"type": "BinaryReadSettings"
+														}
+													},
+													"sink": {
+														"type": "BinarySink",
+														"storeSettings": {
+															"type": "AzureBlobFSWriteSettings"
+														}
+													},
+													"enableStaging": false
+												},
+												"inputs": [
+													{
+														"referenceName": "ds_blob_binary",
+														"type": "DatasetReference",
+														"parameters": {
+															"p_container": {
+																"value": "@pipeline().parameters.p_source_container",
+																"type": "Expression"
+															},
+															"p_folder": {
+																"value": "@pipeline().parameters.p_source_folder",
+																"type": "Expression"
+															},
+															"p_file": {
+																"value": "@item().name",
+																"type": "Expression"
+															}
+														}
+													}
+												],
+												"outputs": [
+													{
+														"referenceName": "ds_adls_binary",
+														"type": "DatasetReference",
+														"parameters": {
+															"p_container": {
+																"value": "@pipeline().parameters.p_target_container",
+																"type": "Expression"
+															},
+															"p_folder": {
+																"value": "@pipeline().parameters.p_target_folder",
+																"type": "Expression"
+															},
+															"p_file": {
+																"value": "@item().name",
+																"type": "Expression"
+															}
+														}
+													}
+												]
+											},
+											{
+												"name": "log_copied",
+												"type": "SqlServerStoredProcedure",
+												"dependsOn": [
+													{
+														"activity": "cp_file",
+														"dependencyConditions": [
+															"Succeeded"
+														]
+													}
+												],
+												"policy": {
+													"retry": 0,
+													"retryIntervalInSeconds": 30,
+													"secureOutput": false,
+													"secureInput": false
+												},
+												"userProperties": [],
+												"typeProperties": {
+													"storedProcedureName": "[[etl].[usp_LogPipelineRun]",
+													"storedProcedureParameters": {
+														"run_id": {
+															"value": {
+																"value": "@pipeline().parameters.p_run_id",
+																"type": "Expression"
+															},
+															"type": "String"
+														},
+														"pipeline_name": {
+															"value": {
+																"value": "@pipeline().Pipeline",
+																"type": "Expression"
+															},
+															"type": "String"
+														},
+														"activity_name": {
+															"value": {
+																"value": "@{concat(pipeline().parameters.p_dataset, '/', item().name)}",
+																"type": "Expression"
+															},
+															"type": "String"
+														},
+														"status": {
+															"value": "Copied",
+															"type": "String"
+														},
+														"files_copied": {
+															"value": "1",
+															"type": "Int32"
+														},
+														"bytes_copied": {
+															"value": {
+																"value": "@{activity('cp_file').output.dataWritten}",
+																"type": "Expression"
+															},
+															"type": "Int64"
+														},
+														"message": {
+															"value": "Copied new file to landing",
+															"type": "String"
+														}
+													}
+												},
+												"linkedServiceName": {
+													"referenceName": "[parameters('ls_azure_sql')]",
+													"type": "LinkedServiceReference"
+												}
+											}
+										]
+									}
+								}
+							]
+						}
+					}
+				],
+				"parameters": {
+					"p_run_id": {
+						"type": "string"
+					},
+					"p_dataset": {
+						"type": "string"
+					},
+					"p_source_container": {
+						"type": "string"
+					},
+					"p_source_folder": {
+						"type": "string"
+					},
+					"p_target_container": {
+						"type": "string"
+					},
+					"p_target_folder": {
+						"type": "string"
+					},
+					"p_extension": {
+						"type": "string"
+					},
+					"p_is_required": {
+						"type": "string"
+					}
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/ds_blob_binary_source')]",
+				"[concat(variables('factoryId'), '/datasets/ds_adls_binary')]",
+				"[concat(variables('factoryId'), '/datasets/ds_blob_binary')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_blob_binary_source')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "[parameters('ls_blob_source')]",
+					"type": "LinkedServiceReference"
+				},
+				"parameters": {
+					"p_container": {
+						"type": "string"
+					},
+					"p_folder": {
+						"type": "string"
+					}
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobStorageLocation",
+						"folderPath": {
+							"value": "@dataset().p_folder",
+							"type": "Expression"
+						},
+						"container": {
+							"value": "@dataset().p_container",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_adls_binary')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "[parameters('ls_adls_lake')]",
+					"type": "LinkedServiceReference"
+				},
+				"parameters": {
+					"p_container": {
+						"type": "string"
+					},
+					"p_folder": {
+						"type": "string"
+					},
+					"p_file": {
+						"type": "string"
+					}
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileName": {
+							"value": "@dataset().p_file",
+							"type": "Expression"
+						},
+						"folderPath": {
+							"value": "@dataset().p_folder",
+							"type": "Expression"
+						},
+						"fileSystem": {
+							"value": "@dataset().p_container",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_blob_binary')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "[parameters('ls_blob_source')]",
+					"type": "LinkedServiceReference"
+				},
+				"parameters": {
+					"p_container": {
+						"type": "string"
+					},
+					"p_folder": {
+						"type": "string"
+					},
+					"p_file": {
+						"type": "string"
+					}
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobStorageLocation",
+						"fileName": {
+							"value": "@dataset().p_file",
+							"type": "Expression"
+						},
+						"folderPath": {
+							"value": "@dataset().p_folder",
+							"type": "Expression"
+						},
+						"container": {
+							"value": "@dataset().p_container",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			"dependsOn": []
+		}
+	]
+}
