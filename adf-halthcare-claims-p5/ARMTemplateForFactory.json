@@ -1005,30 +1005,6 @@
 								"dependencyConditions": [
 									"Failed"
 								]
-							},
-							{
-								"activity": "act_01_ingest_landing",
-								"dependencyConditions": [
-									"Failed"
-								]
-							},
-							{
-								"activity": "act_02_bronze",
-								"dependencyConditions": [
-									"Failed"
-								]
-							},
-							{
-								"activity": "act_03_silver",
-								"dependencyConditions": [
-									"Failed"
-								]
-							},
-							{
-								"activity": "act_04_gold",
-								"dependencyConditions": [
-									"Failed"
-								]
 							}
 						],
 						"policy": {
@@ -1093,6 +1069,409 @@
 						"linkedServiceName": {
 							"referenceName": "ls_azure_sql",
 							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "act_log_ingest_fail",
+						"type": "SqlServerStoredProcedure",
+						"dependsOn": [
+							{
+								"activity": "act_01_ingest_landing",
+								"dependencyConditions": [
+									"Failed"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"storedProcedureName": "[[etl].[usp_LogAudit]",
+							"storedProcedureParameters": {
+								"batch_id": {
+									"value": {
+										"value": "@{formatDateTime(utcNow(), 'yyyyMMdd_HHmmss')}",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"message": {
+									"value": {
+										"value": "@{take(concat('[E005] File copy from source to the lake failed: ', string(activity('act_01_ingest_landing').error.message)), 1900)}",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"payload": {
+									"value": null,
+									"type": "String"
+								},
+								"pipeline_name": {
+									"value": {
+										"value": "@pipeline().Pipeline",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"run_id": {
+									"value": {
+										"value": "@pipeline().RunId",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"stage": {
+									"value": {
+										"value": "INGEST",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"status": {
+									"value": {
+										"value": "FAILED",
+										"type": "Expression"
+									},
+									"type": "String"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "ls_azure_sql",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "act_log_bronze_fail",
+						"type": "SqlServerStoredProcedure",
+						"dependsOn": [
+							{
+								"activity": "act_02_bronze",
+								"dependencyConditions": [
+									"Failed"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"storedProcedureName": "[[etl].[usp_LogAudit]",
+							"storedProcedureParameters": {
+								"batch_id": {
+									"value": {
+										"value": "• @{formatDateTime(utcNow(), 'yyyyMMdd_HHmmss')}",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"message": {
+									"value": {
+										"value": "@{take(concat(string(activity('act_02_bronze').error), ' | ', string(activity('act_02_bronze').output)), 1900)}",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"payload": {
+									"value": null,
+									"type": "String"
+								},
+								"pipeline_name": {
+									"value": {
+										"value": "@pipeline().Pipeline",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"run_id": {
+									"value": {
+										"value": "@pipeline().RunId",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"stage": {
+									"value": {
+										"value": "BRONZE",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"status": {
+									"value": {
+										"value": "FAILED",
+										"type": "Expression"
+									},
+									"type": "String"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "ls_azure_sql",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "act_log_silver_fail",
+						"type": "SqlServerStoredProcedure",
+						"dependsOn": [
+							{
+								"activity": "act_03_silver",
+								"dependencyConditions": [
+									"Failed"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"storedProcedureName": "[[etl].[usp_LogAudit]",
+							"storedProcedureParameters": {
+								"batch_id": {
+									"value": {
+										"value": "@{formatDateTime(utcNow(), 'yyyyMMdd_HHmmss')}",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"message": {
+									"value": {
+										"value": "@{take(concat(string(activity('act_03_silver').error), ' | ', string(activity('act_03_silver').output)), 1900)}",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"payload": {
+									"value": null,
+									"type": "String"
+								},
+								"pipeline_name": {
+									"value": {
+										"value": "@pipeline().Pipeline",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"run_id": {
+									"value": {
+										"value": "@pipeline().RunId",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"stage": {
+									"value": {
+										"value": "SILVER",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"status": {
+									"value": {
+										"value": "FAILED",
+										"type": "Expression"
+									},
+									"type": "String"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "ls_azure_sql",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "act_log_gold_fail",
+						"type": "SqlServerStoredProcedure",
+						"dependsOn": [
+							{
+								"activity": "act_04_gold",
+								"dependencyConditions": [
+									"Failed"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"storedProcedureName": "[[etl].[usp_LogAudit]",
+							"storedProcedureParameters": {
+								"batch_id": {
+									"value": {
+										"value": "@{formatDateTime(utcNow(), 'yyyyMMdd_HHmmss')}",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"message": {
+									"value": {
+										"value": "@{take(concat(string(activity('act_04_gold').error), ' | ', string(activity('act_04_gold').output)), 1900)}",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"payload": {
+									"value": null,
+									"type": "String"
+								},
+								"pipeline_name": {
+									"value": {
+										"value": "@pipeline().Pipeline",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"run_id": {
+									"value": {
+										"value": "@pipeline().RunId",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"stage": {
+									"value": {
+										"value": "GOLD",
+										"type": "Expression"
+									},
+									"type": "String"
+								},
+								"status": {
+									"value": {
+										"value": "FAILED",
+										"type": "Expression"
+									},
+									"type": "String"
+								}
+							}
+						},
+						"linkedServiceName": {
+							"referenceName": "ls_azure_sql",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "fail_ingest",
+						"type": "Fail",
+						"dependsOn": [
+							{
+								"activity": "act_log_ingest_fail",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"message": "@concat('INGEST FAILED: File copy from source to the lake failed — ', activity('act_01_ingest_landing').error.message)",
+							"errorCode": {
+								"value": "E005",
+								"type": "Expression"
+							}
+						}
+					},
+					{
+						"name": "fail_bronze",
+						"type": "Fail",
+						"dependsOn": [
+							{
+								"activity": "act_log_bronze_fail",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"message": {
+								"value": "@if(contains(string(activity('act_02_bronze').output), 'E003'), 'BRONZE FAILED [E003]: Contract or configuration invalid / missing (see dbo.PipelineAuditLog)', if(contains(string(activity('act_02_bronze').output), 'E002'), 'BRONZE FAILED [E002]: Required column missing from source (schema drift)', 'BRONZE FAILED [E904]: Unexpected processing failure in Bronze ingest'))\n",
+								"type": "Expression"
+							},
+							"errorCode": {
+								"value": "@if(contains(string(activity('act_02_bronze').output), 'E003'), 'E003', if(contains(string(activity('act_02_bronze').output), 'E002'), 'E002', 'E904'))\n",
+								"type": "Expression"
+							}
+						}
+					},
+					{
+						"name": "fail_silver",
+						"type": "Fail",
+						"dependsOn": [
+							{
+								"activity": "act_log_silver_fail",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"message": "@if(contains(string(activity('act_03_silver').output), 'E901'), 'SILVER FAILED [E901]: Reject-rate threshold breached — too many bad records quarantined', if(contains(string(activity('act_03_silver').output), 'E902'), 'SILVER FAILED [E902]: Reconciliation failed: bronze != valid + quarantined + superseded', 'SILVER FAILED [E904]: Unexpected processing failure in Silver transform'))",
+							"errorCode": {
+								"value": "@if(contains(string(activity('act_03_silver').output), 'E901'), 'E901', if(contains(string(activity('act_03_silver').output), 'E902'), 'E902', 'E904'))\n",
+								"type": "Expression"
+							}
+						}
+					},
+					{
+						"name": "fail_gold",
+						"type": "Fail",
+						"dependsOn": [
+							{
+								"activity": "act_log_gold_fail",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"message": "@concat('GOLD FAILED [E904]: Unexpected processing failure in Gold aggregation/JDBC load — ', activity('act_04_gold').error.message)",
+							"errorCode": {
+								"value": "E904",
+								"type": "Expression"
+							}
+						}
+					},
+					{
+						"name": "fail_merge",
+						"type": "Fail",
+						"dependsOn": [
+							{
+								"activity": "act_log_failure",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"message": "@concat('SERVE FAILED [E903]: Azure SQL load reconciliation failed — ', activity('act_05_merge_dbo').error.message)",
+							"errorCode": {
+								"value": "E903",
+								"type": "Expression"
+							}
 						}
 					}
 				],
