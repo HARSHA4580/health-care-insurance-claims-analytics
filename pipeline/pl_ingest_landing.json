@@ -64,8 +64,14 @@
 									"storeSettings": {
 										"type": "AzureBlobStorageReadSettings",
 										"recursive": true,
-										"wildcardFolderPath": "@{item().source_folder}",
-										"wildcardFileName": "@{item().file_extension}",
+										"wildcardFolderPath": {
+											"value": "@{item().source_folder}",
+											"type": "Expression"
+										},
+										"wildcardFileName": {
+											"value": "@{item().file_extension}",
+											"type": "Expression"
+										},
 										"deleteFilesAfterCompletion": false
 									},
 									"formatSettings": {
